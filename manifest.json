@@ -1,0 +1,15 @@
+{
+  "name": "WCAG 2.2 checklist",
+  "short_name": "WCAG 2.2",
+  "description": "Mark each WCAG 2.2 success criterion as pass, fail or not applicable.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6fb",
+  "theme_color": "#1d4fa3",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
