@@ -1,4 +1,4 @@
-const CACHE = "wcag22-checklist-v2";
+const CACHE = "wcag22-checklist-3";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
