@@ -45,6 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .bar i{display:block; height:100%}
 .bar .p{background:var(--ok)} .bar .f{background:var(--err)} .bar .n{background:var(--muted)}
 .stat{font-size:.85rem; color:var(--muted); margin:0}
+.platnote{font-size:.8rem; color:var(--muted); margin:8px 0 0}
 ul{list-style:none; margin:0; padding:0}
 li.row{display:grid; grid-template-columns:minmax(0,1fr) 118px; gap:10px; align-items:center;  background:var(--card); border:1px solid var(--line); border-left:5px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px}
 li.row[data-s="pass"]{border-left-color:var(--ok)}
@@ -52,8 +53,8 @@ li.row[data-s="fail"]{border-left-color:var(--err)}
 .t{min-width:0}
 .t a{color:var(--ink); font-weight:600; text-decoration:none}
 .t a:hover{text-decoration:underline}
-.meta{display:flex; align-items:center; gap:8px; white-space:nowrap; margin-bottom:2px}
-.n{color:var(--muted); font-variant-numeric:tabular-nums}
+.meta{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-bottom:2px}
+.n{color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
 .ttl{display:block}
 .badge{display:inline-block; font-size:.72rem; font-weight:700; border:1px solid var(--line); border-radius:6px; padding:0 6px; color:var(--muted)}
 .badge.new{background:var(--sun); color:var(--sun-ink); border-color:var(--sun)}
@@ -74,10 +75,14 @@ footer a{color:var(--blue)}
 <body>
 <main>
   <h1>WCAG 2.2 checklist</h1>
-  <p class="sub">Mark each success criterion as pass, fail or not applicable. Progress is saved in this browser.</p>
+  <p class="sub">Mark each success criterion as pass, fail or not applicable. Progress is saved in this browser, separately for web and desktop.</p>
 
   <div class="panel">
-    <div class="seg" role="group" aria-label="Conformance level">
+    <div class="seg" id="platSeg" role="group" aria-label="Platform">
+      <button type="button" data-p="desktop">Desktop apps</button>
+      <button type="button" data-p="web">Web</button>
+    </div>
+    <div class="seg" id="levelSeg" role="group" aria-label="Conformance level">
       <button type="button" data-l="A">Level A</button>
       <button type="button" data-l="AA">Up to AA</button>
       <button type="button" data-l="AAA">Up to AAA</button>
@@ -93,6 +98,7 @@ footer a{color:var(--blue)}
     </div>
     <div class="bar" id="bar" aria-hidden="true"><i class="p"></i><i class="f"></i><i class="n"></i></div>
     <p class="stat" id="stat" aria-live="polite"></p>
+    <p class="platnote" id="platNote" hidden></p>
   </div>
 
   <div id="list"></div>
@@ -202,7 +208,10 @@ const NEW = new Set(["2.4.11","2.4.12","2.4.13","2.5.7","2.5.8","3.2.6","3.3.7",
 const PRINCIPLES = { 1: "1. Perceivable", 2: "2. Operable", 3: "3. Understandable", 4: "4. Robust" };
 const ORDER = { A: 1, AA: 2, AAA: 3 };
 const LABEL = { "": "Not tested", pass: "Pass", fail: "Fail", na: "N/A" };
-const KEY = "wcag22-checklist-v1";
+const KEYS = { web: "wcag22-checklist-v1", desktop: "wcag22-checklist-desktop-v1" };
+const PKEY = "wcag22-checklist-platform";
+// Desktop applicability (WCAG2ICT-based). Only Level A and AA are assessed.
+const DESK = {"1.1.1": "Applies", "1.2.1": "If present: audio/video", "1.2.2": "If present: audio/video", "1.2.3": "If present: audio/video", "1.2.4": "If present: audio/video", "1.2.5": "If present: audio/video", "1.3.1": "Applies", "1.3.2": "Applies", "1.3.3": "Applies", "1.3.4": "Usually N/A", "1.3.5": "Decide (WCAG2ICT)", "1.4.1": "Applies", "1.4.2": "If present: auto-playing audio", "1.4.3": "Applies", "1.4.4": "Applies", "1.4.5": "Applies", "1.4.10": "Decide (WCAG2ICT)", "1.4.11": "Applies", "1.4.12": "Web views only", "1.4.13": "Applies", "2.1.1": "Applies", "2.1.2": "Applies", "2.1.4": "If present: single-key shortcuts", "2.2.1": "If present: time limits", "2.2.2": "Applies", "2.3.1": "Applies", "2.4.1": "Decide (WCAG2ICT)", "2.4.2": "Decide (WCAG2ICT)", "2.4.3": "Applies", "2.4.4": "If present: links", "2.4.5": "Decide (WCAG2ICT)", "2.4.6": "Applies", "2.4.7": "Applies", "2.4.11": "Applies", "2.5.1": "Applies", "2.5.2": "Applies", "2.5.3": "Applies", "2.5.4": "Usually N/A", "2.5.7": "Applies", "2.5.8": "Applies", "3.1.1": "Applies", "3.1.2": "Usually N/A", "3.2.1": "Applies", "3.2.2": "Applies", "3.2.3": "Decide (WCAG2ICT)", "3.2.4": "Decide (WCAG2ICT)", "3.2.6": "Decide (WCAG2ICT)", "3.3.1": "Applies", "3.3.2": "Applies", "3.3.3": "Applies", "3.3.4": "If present: delete, legal or financial actions", "3.3.7": "If present: multi-step flows", "3.3.8": "If present: authentication", "4.1.2": "Applies", "4.1.3": "Applies"};
 
 const SC = RAW.split("\n").map(l => {
   const [n, t, lv] = l.split("|");
@@ -212,15 +221,27 @@ const SC = RAW.split("\n").map(l => {
     tr: `https://www.w3.org/TR/WCAG22/#${slug}` };
 });
 
+function deskInfo(a) {
+  if (a === "Applies") return ["Applies", "Test this in every desktop app."];
+  if (a.startsWith("Decide")) return ["Decide per app", "WCAG2ICT does not give one answer for software. Decide whether it applies to your app and record the decision."];
+  if (a.startsWith("If present:")) return ["Only if present", `Test this only if the app includes ${a.slice(11).trim()}. Otherwise mark it N/A.`];
+  if (a === "Web views only") return ["Web views only", "Applies to embedded web views inside the app. Native UI is usually not applicable."];
+  return ["Usually N/A", "Usually not applicable to desktop apps. Confirm for your app and mark it N/A if so."];
+}
+
 const openSet = new Set();
 let level = "AA", onlyNew = false, show = "all", query = "";
+let platform = "desktop";
+try { if (localStorage.getItem(PKEY) === "web") platform = "web"; } catch (e) {}
 let status = {};
-try { status = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(status)); } catch (e) {} };
+const load = () => { status = {}; try { status = JSON.parse(localStorage.getItem(KEYS[platform])) || {}; } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEYS[platform], JSON.stringify(status)); } catch (e) {} };
+const inScope = s => ORDER[s.lv] <= ORDER[level] && (platform === "web" || DESK[s.n]);
+load();
 const $ = id => document.getElementById(id);
 
 function progress() {
-  const base = SC.filter(s => ORDER[s.lv] <= ORDER[level]);
+  const base = SC.filter(inScope);
   const c = { pass: 0, fail: 0, na: 0, none: 0 };
   base.forEach(s => c[status[s.n] || "none"]++);
   const tot = base.length, pct = v => (v / tot * 100) + "%";
@@ -231,11 +252,18 @@ function progress() {
 }
 
 function render() {
-  document.querySelectorAll(".seg button").forEach(b =>
+  document.querySelectorAll("#levelSeg button").forEach(b =>
     b.setAttribute("aria-pressed", b.dataset.l === level ? "true" : "false"));
+  document.querySelectorAll("#platSeg button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.p === platform ? "true" : "false"));
+  const note = $("platNote");
+  note.hidden = platform !== "desktop";
+  note.textContent = platform === "desktop"
+    ? "Desktop view lists Level A and AA criteria. Open \u201cShow details\u201d to see how each one applies to desktop apps (guidance based on WCAG2ICT, not an official ruling). Level AAA criteria are not covered."
+    : "";
   const q = query.trim().toLowerCase();
   const items = SC.filter(s =>
-    ORDER[s.lv] <= ORDER[level] &&
+    inScope(s) &&
     (!onlyNew || s.isNew) &&
     (show === "all" || (show === "untested" && !status[s.n]) || (show === "fail" && status[s.n] === "fail")) &&
     (!q || s.n.includes(q) || s.t.toLowerCase().includes(q)));
@@ -255,6 +283,7 @@ function render() {
       `<select data-n="${s.n}" aria-label="Status for ${s.n} ${s.t}">${opts}</select>` +
       `<div class="desc" id="d-${s.n}"${op ? "" : " hidden"}><p>${s.d}</p>` +
       `<p class="note">Plain-language summary, not the official wording.</p>` +
+      (platform === "desktop" && DESK[s.n] ? (([l, t]) => `<p><strong>Desktop apps: ${l}.</strong> ${t}</p>`)(deskInfo(DESK[s.n])) : "") +
       `<p><a href="${s.url}" target="_blank" rel="noopener">Understanding ${s.n}</a>` +
       `<a href="${s.tr}" target="_blank" rel="noopener">Full text in WCAG 2.2</a></p></div></li>`;
   });
@@ -263,8 +292,15 @@ function render() {
   progress();
 }
 
-document.querySelectorAll(".seg button").forEach(b =>
+document.querySelectorAll("#levelSeg button").forEach(b =>
   b.addEventListener("click", () => { level = b.dataset.l; render(); }));
+document.querySelectorAll("#platSeg button").forEach(b =>
+  b.addEventListener("click", () => {
+    platform = b.dataset.p;
+    try { localStorage.setItem(PKEY, platform); } catch (e) {}
+    load();
+    render();
+  }));
 $("q").addEventListener("input", e => { query = e.target.value; render(); });
 $("show").addEventListener("change", e => { show = e.target.value; render(); });
 $("onlyNew").addEventListener("change", e => { onlyNew = e.target.checked; render(); });
@@ -289,18 +325,22 @@ $("list").addEventListener("click", e => {
 });
 
 $("csv").addEventListener("click", () => {
-  const rows = [["Criterion", "Title", "Level", "Status"]];
-  SC.forEach(s => rows.push([s.n, s.t, s.lv, LABEL[status[s.n] || ""]]));
+  const rows = [platform === "desktop"
+    ? ["Criterion", "Title", "Level", "Platform", "Desktop applicability", "Status"]
+    : ["Criterion", "Title", "Level", "Platform", "Status"]];
+  SC.filter(s => platform === "web" || DESK[s.n]).forEach(s => rows.push(platform === "desktop"
+    ? [s.n, s.t, s.lv, "Desktop", DESK[s.n], LABEL[status[s.n] || ""]]
+    : [s.n, s.t, s.lv, "Web", LABEL[status[s.n] || ""]]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
-  a.download = "wcag-22-results.csv";
+  a.download = `wcag-22-${platform}-results.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 });
 
 $("clear").addEventListener("click", () => {
-  if (confirm("Clear all saved results?")) { status = {}; save(); render(); }
+  if (confirm(`Clear all saved ${platform} results?`)) { status = {}; save(); render(); }
 });
 
 render();
